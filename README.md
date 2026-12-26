@@ -2,6 +2,11 @@
 
 ## ST-Link V2 clone (MPC5xx BDM)
 
+On each New BDM reset the dongle holds HRESET low for 1 ms, then waits
+1 ms after release before lowering DSCK. A target watchdog can still reset
+the CPU during a long upload. Restore the RAM mapping on each BDM re-entry
+and verify transferred data before starting the kernel.
+
 Build the alternate STM32F103C8T6 firmware with GNU Arm Embedded:
 
 ```sh

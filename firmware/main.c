@@ -254,13 +254,10 @@ static void InitSys()
     init_debugUart(); // Debug uart
     init_Timeout();
 
-    // Enable DWT timer
-    if (!(CoreDebug->DEMCR & CoreDebug_DEMCR_TRCENA_Msk))
-    {
-        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-        DWT->CYCCNT = 0;
-        DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-    }
+    // A debugger can enable tracing without starting the BDM delay counter.
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
 
 int main()

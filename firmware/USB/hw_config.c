@@ -46,6 +46,7 @@ void Set_System(void)
   
 #if defined(STM32F10X_HD) || defined(STM32F10X_MD)  || defined(STM32F10X_XL)
   
+#ifndef BDMTOY_STLINK
   /* USB_DISCONNECT used as USB pull-up */
   GPIO_InitStructure.GPIO_Pin = USB_DISCONNECT_PIN;
   GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
@@ -54,6 +55,7 @@ void Set_System(void)
   
   /* Enable the USB disconnect GPIO clock */
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIO_DISCONNECT, ENABLE);
+#endif
   
 #else  /* defined(STM32F37X) || defined(STM32F303xC) */
 
@@ -145,6 +147,10 @@ void USB_Interrupts_Config(void)
 *******************************************************************************/
 void USB_Cable_Config (FunctionalState NewState)
 {
+#ifdef BDMTOY_STLINK
+  // Dongle has a fixed USB D+ pull-up.
+  (void)NewState;
+#else
   if (NewState != DISABLE)
   {
     GPIO_ResetBits(USB_DISCONNECT, USB_DISCONNECT_PIN);
@@ -153,6 +159,7 @@ void USB_Cable_Config (FunctionalState NewState)
   {
     GPIO_SetBits(USB_DISCONNECT, USB_DISCONNECT_PIN);
   }
+#endif
 
 }
 

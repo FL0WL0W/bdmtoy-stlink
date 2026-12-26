@@ -1,4 +1,7 @@
 #include "TAP_shared.h"
+#ifdef BDMTOY_STLINK
+#include "BDM_NEW/stlink_pins.h"
+#endif
 
 extern volatile uint32_t usbrec;
 
@@ -79,9 +82,11 @@ typedef struct __attribute((packed)) {
 
 void TAP_InitPins()
 {
+#ifndef BDMTOY_STLINK
     SetPinDir(P_RDY , 2); // Ready / Freeze
     SetPinDir(P_JCMP, 0); // JTAG compat
     SetPinDir(P_TMS , 0); // Test mode select
+#endif
 
     SetPinDir(P_TDI , 0); // Target data in  (Data from adapter)
     SetPinDir(P_TDO , 0); // Target data out (Data to adapter)
@@ -242,7 +247,9 @@ inline static void TAP_ConfigureBDM_NEW()
     TAP_funcPntrs.DYN_ReadMemory_pntr     = &BDMNEW_ReadMemory;
 
     TAP_funcPntrs.DYN_FillMemory_pntr     = &BDMNEW_FillMemory;
+#ifndef BDMTOY_STLINK
     TAP_funcPntrs.DYN_DumpMemory_pntr     = &BDMNEW_DumpMemory;
+#endif
 
     TAP_funcPntrs.DYN_WriteRegister_pntr  = &BDMNEW_WriteRegister;
     TAP_funcPntrs.DYN_ReadRegister_pntr   = &BDMNEW_ReadRegister;
@@ -250,7 +257,9 @@ inline static void TAP_ConfigureBDM_NEW()
     TAP_funcPntrs.DYN_ExecIns_pntr        = &BDMNEW_ExecuteIns;
 
     // Assisted functions
+#ifndef BDMTOY_STLINK
     TAP_funcPntrs.DYN_AssistFlash_pntr    = &BDMNEW_AssistFlash;
+#endif
 }
 
 inline static void TAP_ConfigureUARTMON()
@@ -470,6 +479,12 @@ inline static void TAP_SetInterface(const uint16_t *in, uint16_t *out)
 
     TAP_Configs.DriveFreq = adt->Frequency;
 
+#ifdef BDMTOY_STLINK
+    if (adt->Type != TAP_IO_BDMNEW || !adt->Frequency) {
+        out[0] = RET_NOTSUP;
+        return;
+    }
+#endif
     switch (adt->Type)
     {
         case TAP_IO_BDMOLD:

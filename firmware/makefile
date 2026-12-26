@@ -1,8 +1,16 @@
 
 # I use several gcc toolchains depending on what I do. You should be able to just comment out this and use the default
 # Keep in mind that -O2 us quite agressive and has caused me a lot of trouble with some. You might want to go down to -O1 at the expense of a slightly slower adapter
-GCCPATH="D:/ARM_GCC/6 2017-q2-update/bin/"
-BASENAME=arm-none-eabi
+GCCPATH ?=
+BASENAME ?= arm-none-eabi
+BOARD ?= original
+OBJDIR = obj
+BINDIR = bin
+ifeq ($(BOARD),stlink)
+DEVFLAGS += -DBDMTOY_STLINK
+OBJDIR = obj/stlink
+BINDIR = bin/stlink
+endif
 
 CC=$(GCCPATH)$(BASENAME)-gcc
 CPP=$(GCCPATH)$(BASENAME)-c++
@@ -43,194 +51,203 @@ flash : all
 debug : startdebug
 
 TAPOBJS=\
-	obj/TAP_shared.o \
-	obj/TAP_lowlev.o \
-	obj/BDMs_high.o \
-	obj/BDMs_low.o \
-	obj/BDMn_high.o \
-	obj/BDMn_low.o \
-	obj/BDMo_high.o \
-	obj/BDMo_low.o \
-	obj/JTAG_high.o \
-	obj/NEXUS_high.o \
-	obj/UARTMON_high.o
+	$(OBJDIR)/TAP_shared.o \
+	$(OBJDIR)/TAP_lowlev.o \
+	$(OBJDIR)/BDMs_high.o \
+	$(OBJDIR)/BDMs_low.o \
+	$(OBJDIR)/BDMn_high.o \
+	$(OBJDIR)/BDMn_low.o \
+	$(OBJDIR)/BDMo_high.o \
+	$(OBJDIR)/BDMo_low.o \
+	$(OBJDIR)/JTAG_high.o \
+	$(OBJDIR)/NEXUS_high.o \
+	$(OBJDIR)/UARTMON_high.o
 
 SYSOBJS=\
-	obj/startup_stm32f10x_md.o \
-	obj/system_stm32f10x.o \
-	obj/misc.o \
-	obj/stm32f10x_adc.o \
-	obj/stm32f10x_bkp.o \
-	obj/stm32f10x_can.o \
-	obj/stm32f10x_cec.o \
-	obj/stm32f10x_crc.o \
-	obj/stm32f10x_dac.o \
-	obj/stm32f10x_dbgmcu.o \
-	obj/stm32f10x_dma.o \
-	obj/stm32f10x_exti.o \
-	obj/stm32f10x_flash.o \
-	obj/stm32f10x_fsmc.o \
-	obj/stm32f10x_gpio.o \
-	obj/stm32f10x_i2c.o \
-	obj/stm32f10x_iwdg.o \
-	obj/stm32f10x_pwr.o \
-	obj/stm32f10x_rcc.o \
-	obj/stm32f10x_rtc.o \
-	obj/stm32f10x_sdio.o \
-	obj/stm32f10x_spi.o \
-	obj/stm32f10x_tim.o \
-	obj/stm32f10x_usart.o \
-	obj/stm32f10x_wwdg.o
+	$(OBJDIR)/startup_stm32f10x_md.o \
+	$(OBJDIR)/system_stm32f10x.o \
+	$(OBJDIR)/misc.o \
+	$(OBJDIR)/stm32f10x_adc.o \
+	$(OBJDIR)/stm32f10x_bkp.o \
+	$(OBJDIR)/stm32f10x_can.o \
+	$(OBJDIR)/stm32f10x_cec.o \
+	$(OBJDIR)/stm32f10x_crc.o \
+	$(OBJDIR)/stm32f10x_dac.o \
+	$(OBJDIR)/stm32f10x_dbgmcu.o \
+	$(OBJDIR)/stm32f10x_dma.o \
+	$(OBJDIR)/stm32f10x_exti.o \
+	$(OBJDIR)/stm32f10x_flash.o \
+	$(OBJDIR)/stm32f10x_fsmc.o \
+	$(OBJDIR)/stm32f10x_gpio.o \
+	$(OBJDIR)/stm32f10x_i2c.o \
+	$(OBJDIR)/stm32f10x_iwdg.o \
+	$(OBJDIR)/stm32f10x_pwr.o \
+	$(OBJDIR)/stm32f10x_rcc.o \
+	$(OBJDIR)/stm32f10x_rtc.o \
+	$(OBJDIR)/stm32f10x_sdio.o \
+	$(OBJDIR)/stm32f10x_spi.o \
+	$(OBJDIR)/stm32f10x_tim.o \
+	$(OBJDIR)/stm32f10x_usart.o \
+	$(OBJDIR)/stm32f10x_wwdg.o
 
 USBOBJS=\
-	obj/usb_core.o \
-	obj/usb_init.o \
-	obj/usb_int.o \
-	obj/usb_mem.o \
-	obj/usb_regs.o \
-	obj/usb_sil.o \
-	obj/hw_config.o \
-	obj/stm32_it.o \
-	obj/usb_desc.o \
-	obj/usb_istr.o \
-	obj/usb_prop.o \
-	obj/usb_pwr.o
+	$(OBJDIR)/usb_core.o \
+	$(OBJDIR)/usb_init.o \
+	$(OBJDIR)/usb_int.o \
+	$(OBJDIR)/usb_mem.o \
+	$(OBJDIR)/usb_regs.o \
+	$(OBJDIR)/usb_sil.o \
+	$(OBJDIR)/hw_config.o \
+	$(OBJDIR)/stm32_it.o \
+	$(OBJDIR)/usb_desc.o \
+	$(OBJDIR)/usb_istr.o \
+	$(OBJDIR)/usb_prop.o \
+	$(OBJDIR)/usb_pwr.o
 
 ALLOBJS=\
-	obj/main.o \
-	obj/SupportFuncs.o \
-	obj/syscalls.o \
-	obj/printf.o \
+	$(OBJDIR)/main.o \
+	$(OBJDIR)/SupportFuncs.o \
+	$(OBJDIR)/syscalls.o \
+	$(OBJDIR)/printf.o \
 	$(SYSOBJS) \
 	$(USBOBJS) \
 	$(TAPOBJS)
 
 
 # Interface objects
-obj/TAP_shared.o : TAP/TAP_shared.c
+$(OBJDIR)/TAP_shared.o : TAP/TAP_shared.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/TAP_lowlev.o : TAP/TAP_lowlev.s
+$(OBJDIR)/TAP_lowlev.o : TAP/TAP_lowlev.s
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/BDMs_high.o : TAP/BDM_HC12/BDMs_high.c
+$(OBJDIR)/BDMs_high.o : TAP/BDM_HC12/BDMs_high.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/BDMs_low.o : TAP/BDM_HC12/BDMs_low.s
+$(OBJDIR)/BDMs_low.o : TAP/BDM_HC12/BDMs_low.s
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/BDMn_high.o : TAP/BDM_NEW/BDMn_high.c
+$(OBJDIR)/BDMn_high.o : TAP/BDM_NEW/BDMn_high.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/BDMn_low.o : TAP/BDM_NEW/BDMn_low.s
+$(OBJDIR)/BDMn_low.o : TAP/BDM_NEW/BDMn_low.s
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/BDMo_high.o : TAP/BDM_OLD/BDMo_high.c
+$(OBJDIR)/BDMo_high.o : TAP/BDM_OLD/BDMo_high.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/BDMo_low.o : TAP/BDM_OLD/BDMo_low.s
+$(OBJDIR)/BDMo_low.o : TAP/BDM_OLD/BDMo_low.s
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/JTAG_high.o : TAP/JTAG/JTAG_high.c
+$(OBJDIR)/JTAG_high.o : TAP/JTAG/JTAG_high.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/NEXUS_high.o : TAP/NEXUS/NEXUS_high.c
+$(OBJDIR)/NEXUS_high.o : TAP/NEXUS/NEXUS_high.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/UARTMON_high.o : TAP/UART_MON/UARTMON_high.c
+$(OBJDIR)/UARTMON_high.o : TAP/UART_MON/UARTMON_high.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 
 # Misc / main code
-obj/main.o : main.c
+$(OBJDIR)/main.o : main.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/SupportFuncs.o : SupportFuncs.c
+$(OBJDIR)/SupportFuncs.o : SupportFuncs.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/printf.o : Syssup/stdio/printf.c
+$(OBJDIR)/printf.o : Syssup/stdio/printf.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/syscalls.o : Syssup/syscalls/syscalls.c
+$(OBJDIR)/syscalls.o : Syssup/syscalls/syscalls.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 
 # System objects
-obj/startup_stm32f10x_md.o : Syssup/CMSIS/Device/ST/STM32F10x/startup_stm32f10x_md.c
+$(OBJDIR)/startup_stm32f10x_md.o : Syssup/CMSIS/Device/ST/STM32F10x/startup_stm32f10x_md.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/system_stm32f10x.o : Syssup/CMSIS/Device/ST/STM32F10x/system_stm32f10x.c
+$(OBJDIR)/system_stm32f10x.o : Syssup/CMSIS/Device/ST/STM32F10x/system_stm32f10x.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-obj/misc.o : Syssup/STM32F10x_StdPeriph_Driver/src/misc.c
+$(OBJDIR)/misc.o : Syssup/STM32F10x_StdPeriph_Driver/src/misc.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_adc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_adc.c
+$(OBJDIR)/stm32f10x_adc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_adc.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_bkp.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_bkp.c
+$(OBJDIR)/stm32f10x_bkp.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_bkp.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_can.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_can.c
+$(OBJDIR)/stm32f10x_can.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_can.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_cec.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_cec.c
+$(OBJDIR)/stm32f10x_cec.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_cec.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_crc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_crc.c
+$(OBJDIR)/stm32f10x_crc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_crc.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_dac.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_dac.c
+$(OBJDIR)/stm32f10x_dac.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_dac.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_dbgmcu.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_dbgmcu.c
+$(OBJDIR)/stm32f10x_dbgmcu.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_dbgmcu.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_dma.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_dma.c
+$(OBJDIR)/stm32f10x_dma.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_dma.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_exti.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_exti.c
+$(OBJDIR)/stm32f10x_exti.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_exti.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_flash.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_flash.c
+$(OBJDIR)/stm32f10x_flash.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_flash.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_fsmc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_fsmc.c
+$(OBJDIR)/stm32f10x_fsmc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_fsmc.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_gpio.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_gpio.c
+$(OBJDIR)/stm32f10x_gpio.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_gpio.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_i2c.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_i2c.c
+$(OBJDIR)/stm32f10x_i2c.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_i2c.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_iwdg.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_iwdg.c
+$(OBJDIR)/stm32f10x_iwdg.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_iwdg.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_pwr.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_pwr.c
+$(OBJDIR)/stm32f10x_pwr.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_pwr.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_rcc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_rcc.c
+$(OBJDIR)/stm32f10x_rcc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_rcc.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_rtc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_rtc.c
+$(OBJDIR)/stm32f10x_rtc.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_rtc.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_sdio.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_sdio.c
+$(OBJDIR)/stm32f10x_sdio.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_sdio.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_spi.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_spi.c
+$(OBJDIR)/stm32f10x_spi.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_spi.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_tim.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_tim.c
+$(OBJDIR)/stm32f10x_tim.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_tim.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_usart.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_usart.c
+$(OBJDIR)/stm32f10x_usart.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_usart.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32f10x_wwdg.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_wwdg.c
+$(OBJDIR)/stm32f10x_wwdg.o : Syssup/STM32F10x_StdPeriph_Driver/src/stm32f10x_wwdg.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 # USB objects
-obj/usb_core.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_core.c
+$(OBJDIR)/usb_core.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_core.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_init.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_init.c
+$(OBJDIR)/usb_init.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_init.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_int.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_int.c
+$(OBJDIR)/usb_int.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_int.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_mem.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_mem.c
+$(OBJDIR)/usb_mem.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_mem.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_regs.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_regs.c
+$(OBJDIR)/usb_regs.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_regs.c
 	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_sil.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_sil.c
-	@$(CC) $(CFLAGS) -c $< -o $@
-
-obj/hw_config.o : USB/hw_config.c
-	@$(CC) $(CFLAGS) -c $< -o $@
-obj/stm32_it.o : USB/stm32_it.c
-	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_desc.o : USB/usb_desc.c
-	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_istr.o : USB/usb_istr.c
-	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_prop.o : USB/usb_prop.c
-	@$(CC) $(CFLAGS) -c $< -o $@
-obj/usb_pwr.o : USB/usb_pwr.c
+$(OBJDIR)/usb_sil.o : Syssup/STM32_USB-FS-Device_Driver/src/usb_sil.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
+$(OBJDIR)/hw_config.o : USB/hw_config.c
+	@$(CC) $(CFLAGS) -c $< -o $@
+$(OBJDIR)/stm32_it.o : USB/stm32_it.c
+	@$(CC) $(CFLAGS) -c $< -o $@
+$(OBJDIR)/usb_desc.o : USB/usb_desc.c
+	@$(CC) $(CFLAGS) -c $< -o $@
+$(OBJDIR)/usb_istr.o : USB/usb_istr.c
+	@$(CC) $(CFLAGS) -c $< -o $@
+$(OBJDIR)/usb_prop.o : USB/usb_prop.c
+	@$(CC) $(CFLAGS) -c $< -o $@
+$(OBJDIR)/usb_pwr.o : USB/usb_pwr.c
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+
+$(ALLOBJS): | $(OBJDIR)
+firmware: | $(BINDIR)
+ifeq ($(BOARD),stlink)
+$(OBJDIR)/BDMn_high.o $(OBJDIR)/TAP_shared.o: TAP/BDM_NEW/stlink_pins.h
+endif
+
+$(OBJDIR) $(BINDIR):
+	mkdir -p $@
 
 firmware : $(ALLOBJS)
-	@$(CC) $(TARGPROC) $(SHAREDC) -Wl,-Map=bin/firmware.map -Wl,--gc-sections -Wl,-Tlink.ld -o bin/firmware.elf $(ALLOBJS)
-	@$(OBJCOPY) -O binary bin/firmware.elf bin/firmware.bin
-	@$(OBJCOPY) -O ihex bin/firmware.elf bin/firmware.hex
-	@$(SIZE) -B bin/firmware.elf
+	@$(CC) $(TARGPROC) $(SHAREDC) -Wl,-Map=$(BINDIR)/firmware.map -Wl,--gc-sections -Wl,-Tlink.ld -o $(BINDIR)/firmware.elf $(ALLOBJS)
+	@$(OBJCOPY) -O binary $(BINDIR)/firmware.elf $(BINDIR)/firmware.bin
+	@$(OBJCOPY) -O ihex $(BINDIR)/firmware.elf $(BINDIR)/firmware.hex
+	@$(SIZE) -B $(BINDIR)/firmware.elf
 
 flash :
-	openocd -f "flash.cfg"
+	openocd -c "set BDMTOY_ELF $(BINDIR)/firmware.elf" -f "flash.cfg"
 
 startdebug :
 	@$(GDB)
@@ -240,7 +257,7 @@ startdebug :
 
 clean :
 	@echo Cleaning..
-	@rm -f obj/*.o
-	@rm -f bin/*.elf
-	@rm -f bin/*.bin
-	@rm -f bin/*.hex
+	@rm -f $(OBJDIR)/*.o
+	@rm -f $(BINDIR)/*.elf
+	@rm -f $(BINDIR)/*.bin
+	@rm -f $(BINDIR)/*.hex

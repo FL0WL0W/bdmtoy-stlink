@@ -1,4 +1,38 @@
-# nonameadapter
+# bdmtoy-stlink
+
+## ST-Link V2 clone (MPC5xx BDM)
+
+Build the alternate STM32F103C8T6 firmware with GNU Arm Embedded:
+
+```sh
+cd firmware
+make BOARD=stlink
+```
+
+The image is generated as `bin/stlink/firmware.bin` (flash address
+`0x08000000`), with ELF and Intel HEX versions alongside it. The original
+BDMToy build remains the default. Program the dongle through its own internal
+SWD pads (PA13/PA14) using a separate probe.
+
+This profile assumes the following common aluminum-case clone wiring. Check
+continuity before connecting the target; clone layouts vary.
+
+| Dongle header | STM32 GPIO | Standard MPC561 BDM header |
+| --- | --- | --- |
+| SWCLK | PA5 (output) | 4, DSCK |
+| SWDIO | PB14 (output) | 8, DSDI |
+| SWIM | PB7 (input, feedback path) | 10, DSDO |
+| RST | PB6 (open drain) | 7, HRESET |
+| GND | GND | 3 or 5, GND |
+
+Pin mapping reference: https://juju.nz/michaelh/project/st_link_dev/ .
+MPC561 BDM connector reference: https://www.nxp.com/docs/en/application-note/AN2000.pdf .
+Use a separately powered target, with compatible signal levels for the
+MPC561's 2.6 V outputs. Reset requires an external target-side pull-up.
+
+This build supports New BDM only. Use memory reads for transfers because the SPI2 DMA dump requires the original board. The tracked firmware/bin/firmware.bin is for the original board.
+
+## Upstream overview
 
 ! IMPORTANT ! IMPORTANT ! IMPORTANT ! IMPORTANT ! IMPORTANT ! IMPORTANT !
 * Firmwares built / uploaded before 21/9/2022 must be updated to function with the current host code/apps.

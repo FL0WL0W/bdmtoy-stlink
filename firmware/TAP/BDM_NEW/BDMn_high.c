@@ -1,5 +1,10 @@
 #include "../TAP_shared.h"
 #include "BDMn_private.h"
+#ifdef BDMTOY_STLINK
+#include "stlink_pins.h"
+static uint32_t bdmReadyTimeout = 4800000u;
+#define STLINK_RESET_DELAY_CYCLES 48000u  // 1 ms at the adapter's 48 MHz clock.
+#endif
 
 #define NEWBDM_RETRIES 5
 #define twelvedelay __asm("nop\n nop\n nop\n ")
@@ -39,7 +44,15 @@ void PrintTimeTaken(const uint32_t uSecs, const uint32_t noK)
 static inline uint32_t BDMNEW_ShiftHeader(const uint32_t Header)
 {
     // Wait for target to enter "ready" state
+#ifdef BDMTOY_STLINK
+    const uint32_t start = DWT->CYCCNT;
+    while (TDO_RDs) {
+        if ((uint32_t)(DWT->CYCCNT - start) >= bdmReadyTimeout)
+            return RET_TIMEOUT;
+    }
+#else
     while ( TDO_RDs ) ;
+#endif
 
     TDI_HI;
     CLK_HI;
@@ -74,6 +87,7 @@ static inline uint32_t BDMNEW_ShiftHeader(const uint32_t Header)
 }
 
 // 0x00
+#ifndef BDMTOY_STLINK
 static inline uint32_t BDMNEW_ShiftHeaderFast_CORECMD()
 {
     // Wait for target to enter "ready" state
@@ -144,6 +158,8 @@ static inline void BDMNEW_ShiftHeaderFast_Debug()
     CLK_LO;
 }
 
+#endif
+
 static uint32_t BDMNEW_Shift(const uint32_t Header, const uint8_t noBits, uint32_t in, void *out)
 {
     uint32_t  res  = 0, i, runtBits = 7;
@@ -151,6 +167,7 @@ static uint32_t BDMNEW_Shift(const uint32_t Header, const uint8_t noBits, uint32
     uint32_t *out_ = out;
 
     uint32_t Status = BDMNEW_ShiftHeader(Header);
+    if (Status == RET_TIMEOUT) return Status;
 
     // Catch previous mistakes, if any.
     // Reason for this is that the whole chain will desync if you try to send seven bits but the target expects you to retrieve thirty-two
@@ -200,10 +217,11 @@ static uint16_t BDMNEW_ExecIns(const uint32_t instruction)
     uint32_t Status, Res, Tries = NEWBDM_RETRIES;
 
 Retry:
-    BDMNEW_Shift(NEWBDM_CORECMD, 32, instruction, 0);
+    if (BDMNEW_Shift(NEWBDM_CORECMD, 32, instruction, 0) == RET_TIMEOUT) return RET_TIMEOUT;
     Status = BDMNEW_Shift(NEWBDM_DEBUGCMD, 7, NEWBDM_CMD_NOP, &Res);
 
     // F...
+    if (Status == RET_TIMEOUT) return RET_TIMEOUT;
     if (Status == NEWBDM_STAT_SEQERR ||
         Status == NEWBDM_STAT_CPUINT)
     {
@@ -221,10 +239,11 @@ static uint16_t BDMNEW_ExecIns_wSentData(const uint32_t instruction, const void 
     uint32_t Status, Res, Tries = NEWBDM_RETRIES;
 
 Retry:
-    BDMNEW_Shift(NEWBDM_CORECMD, 32, instruction, 0);
+    if (BDMNEW_Shift(NEWBDM_CORECMD, 32, instruction, 0) == RET_TIMEOUT) return RET_TIMEOUT;
     Status = BDMNEW_Shift(NEWBDM_DATACMD, 32, *(uint32_t *)in, &Res);
 
     // Check if instruction went through
+    if (Status == RET_TIMEOUT) return RET_TIMEOUT;
     if (Status == NEWBDM_STAT_SEQERR ||
         Status == NEWBDM_STAT_CPUINT)
     {
@@ -236,6 +255,7 @@ Retry:
     // Send dummy to check result of data
     Status = BDMNEW_Shift(NEWBDM_DEBUGCMD, 7, NEWBDM_CMD_NOP, &Res);
 
+    if (Status == RET_TIMEOUT) return RET_TIMEOUT;
     if (Status == NEWBDM_STAT_SEQERR ||
         Status == NEWBDM_STAT_CPUINT)
     {
@@ -249,6 +269,7 @@ Retry:
 }
 
 // WARNING: SPI has to be configured for Tx ONLY before using this or future transfers _WILL_ fail!
+#ifndef BDMTOY_STLINK
 static inline void BDMNEW_ExecIns_wSentDataFast(const uint32_t instruction, const void *in)
 {
     //////////////
@@ -289,16 +310,19 @@ static inline void BDMNEW_ExecIns_wSentDataFast(const uint32_t instruction, cons
     GPIOB->CRH         &= ~0x80800000;
 }
 
+#endif
+
 // Execute instruction with returned data
 static uint16_t BDMNEW_ExecIns_wRecData(const uint32_t instruction, void *out)
 {
     uint32_t Status, Tries = NEWBDM_RETRIES;
 
 Retry:
-    BDMNEW_Shift(NEWBDM_CORECMD, 32, instruction, 0);
+    if (BDMNEW_Shift(NEWBDM_CORECMD, 32, instruction, 0) == RET_TIMEOUT) return RET_TIMEOUT;
     Status = BDMNEW_Shift(NEWBDM_CORECMD, 32, PPC_be_NOP, out);
 
     // F...
+    if (Status == RET_TIMEOUT) return RET_TIMEOUT;
     if (Status != NEWBDM_STAT_DATA)
     {
         if (Tries--)
@@ -310,6 +334,7 @@ Retry:
 }
 
 // Start download mode
+#ifndef BDMTOY_STLINK
 static void BDMNEW_StartDownload(const uint32_t Startfrom)
 {
     uint32_t tmp = Startfrom - 4;
@@ -367,11 +392,13 @@ static void BDMNEW_StopDownload()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /// High level
+#endif
 
 static uint16_t BDMNEW_TranslateFault(uint32_t status)
 {
     switch (status)
     {
+        case RET_TIMEOUT: return RET_TIMEOUT;
         // Returned data, which was not expected
         case NEWBDM_STAT_DATA:
             return 0xFFFF;
@@ -454,8 +481,21 @@ static uint16_t BDMNEW_ReadSPR(const uint32_t Reg, void *out)
 }
 
 // Address must be aligned and length must be in multiples of four. Speed has its drawbacks
+static uint16_t BDMNEW_WriteMem(const uint32_t Address, const uint32_t Size, const void *in);
+
 static uint16_t BDMNEW_FillMem(const uint32_t Address, const uint32_t Length, const void* in)
 {
+#ifdef BDMTOY_STLINK
+    if ((Address | Length) & 3u) return RET_UNALIGNED;
+    const uint16_t *words = in;
+    for (uint32_t offset = 0; offset < Length; offset += 4) {
+        // BDMToy fill data is arranged as two SPI words, high half first.
+        uint32_t value = ((uint32_t)words[offset / 2] << 16) | words[offset / 2 + 1];
+        uint16_t status = BDMNEW_WriteMem(Address + offset, 4, &value);
+        if (status != RET_OK) return status;
+    }
+    return RET_OK;
+#else
     SPI2->CR1 |= SPI_Direction_1Line_Tx;
     SPI2->CR2 &= ~SPI_I2S_DMAReq_Rx;
 
@@ -469,6 +509,7 @@ static uint16_t BDMNEW_FillMem(const uint32_t Address, const uint32_t Length, co
     SPI2->CR1 &= ~SPI_Direction_1Line_Tx;
 
     return retval;
+#endif
 }
 
 static uint16_t BDMNEW_WriteMem(const uint32_t Address, const uint32_t Size, const void *in)
@@ -487,7 +528,13 @@ static uint16_t BDMNEW_WriteMem(const uint32_t Address, const uint32_t Size, con
     retval = BDMNEW_WriteGPR(1, &tmp);
     if (retval != RET_OK) goto Restore;
 
-    retval = BDMNEW_WriteGPR(0, in);
+    uint32_t value = 0;
+    if (Size != 1 && Size != 2 && Size != 4) {
+        retval = RET_MALFORMED;
+        goto Restore;
+    }
+    memcpy(&value, in, Size);
+    retval = BDMNEW_WriteGPR(0, &value);
     if (retval != RET_OK) goto Restore;
 
     if      (Size == 1) retval = BDMNEW_ExecIns(PPC_be_STB_r1);
@@ -527,14 +574,18 @@ static uint16_t BDMNEW_ReadMem(const uint32_t Address, const uint32_t Size, void
     else
         retval = RET_MALFORMED;
 
-    if (retval == RET_OK)
-        retval = BDMNEW_ReadGPR(0, out);
+    if (retval == RET_OK) {
+        uint32_t value = 0;
+        retval = BDMNEW_ReadGPR(0, &value);
+        if (retval == RET_OK) memcpy(out, &value, Size);
+    }
 
 Restore:
     BDMNEW_WriteGPR(0, &r0);
     BDMNEW_WriteGPR(1, &r1);
     return retval;
 }
+
 
 static uint16_t BDMNEW_InitPort_int()
 {
@@ -552,22 +603,38 @@ static uint16_t BDMNEW_TargetReset_int()
 {
     BDMNEW_InitPort_int();
 
+    RST_LO;
+#ifdef BDMTOY_STLINK
+    SetPinDir(P_Trst, 4);
+#else
     SetPinDir(P_Trst, 1);
+#endif
 
     RST_LO;
+#ifdef BDMTOY_STLINK
+    TAP_PreciseDelay(STLINK_RESET_DELAY_CYCLES);
+#else
     sleep(100);
+#endif
 
+    // Preload output latches before enabling the drivers.
+    TDI_LO;
+    CLK_HI;
     SetPinDir(P_CLK , 1);
     SetPinDir(P_TDI , 1);
 
-    // Set BDM mode
-    TDI_LO;
-    CLK_HI;
-
+#ifdef BDMTOY_STLINK
+    SetPinDir(P_Trst, 0);
+#else
     SetPinDir(P_Trst, 3);
+#endif
 
     // Give it enough time to sample pins and enter debug
+#ifdef BDMTOY_STLINK
+    TAP_PreciseDelay(STLINK_RESET_DELAY_CYCLES);
+#else
     sleep(50);
+#endif
 
     // Target alive. Set clock to the correct state
     CLK_LO;
@@ -578,6 +645,7 @@ static uint16_t BDMNEW_TargetReset_int()
     return RET_OK;
 }
 
+#ifndef BDMTOY_STLINK
 static inline uint32_t BDMNEW_PrealoadDump()
 {
     uint32_t Status = BDMNEW_ShiftHeaderFast_CORECMD();
@@ -600,12 +668,15 @@ static inline uint32_t BDMNEW_PrealoadDump()
     return Status;
 }
 
+#endif
+
 static uint16_t BDMNEW_FreezeStatus_int(uint16_t *out)
 {
     uint32_t Res = 0;
 
     // Sacrificial command
-    BDMNEW_Shift(NEWBDM_DEBUGCMD, 7, NEWBDM_CMD_NOP, 0);
+    if (BDMNEW_Shift(NEWBDM_DEBUGCMD, 7, NEWBDM_CMD_NOP, 0) == RET_TIMEOUT)
+        return RET_TIMEOUT;
 
     // Read actual status
     uint32_t Status = BDMNEW_Shift(NEWBDM_DEBUGCMD, 7, NEWBDM_CMD_NOP, &Res);
@@ -628,9 +699,10 @@ static uint16_t BDMNEW_RunMode()
     Status = BDMNEW_ReadSPR(148, &tmp);
     if (Status != RET_OK) return Status;
 
-    BDMNEW_Shift(NEWBDM_CORECMD,32,PPC_be_RFI,0);
+    if (BDMNEW_Shift(NEWBDM_CORECMD,32,PPC_be_RFI,0) == RET_TIMEOUT) return RET_TIMEOUT;
     return RET_OK;
 }
+
 
 static uint16_t BDMNEW_TargetStart_int()
 {
@@ -676,7 +748,8 @@ void BDMNEW_TargetStatus(const uint16_t *in, uint16_t *out)
 
 void BDMNEW_setup(const float TargetFreq)
 {
-    // Hardware accelerated by SPI
+    // Hardware accelerated by SPI on the original board.
+#ifndef BDMTOY_STLINK
     spi_cfg_t cfg;
     cfg.frequency = (uint32_t)TargetFreq;
     cfg.polarity  = SPI_LOW;
@@ -684,6 +757,7 @@ void BDMNEW_setup(const float TargetFreq)
     cfg.order     = SPI_MSB;
     cfg.size      = SPI_WORD;
     InitSPI(&cfg);
+#endif
 
     newbdm_delay = TAP_calcDelay(24, 0.5, TargetFreq);
 }
@@ -766,14 +840,14 @@ void BDMNEW_ReadMemory(const uint16_t *in, uint16_t *out)
     {
         *dataptr = 0;
         // dword
-        if (Len > 3) {
+        if (Len - noRead > 3) {
             retval = BDMNEW_ReadMem(Address, 4, dataptr);
             noRead  += 4;
             Address += 4;
             dataptr += 2;
         }
         // word
-        else if (Len > 1) {
+        else if (Len - noRead > 1) {
             retval = BDMNEW_ReadMem(Address, 2, dataptr);
             noRead  += 2;
             Address += 2;
@@ -802,6 +876,9 @@ void BDMNEW_FillMemory(const uint16_t *in, uint16_t *out)
 
 void BDMNEW_DumpMemory(const uint16_t *in, uint16_t *out)
 {
+#ifdef BDMTOY_STLINK
+    out[0] = RET_NOTSUP;
+#else
     TAP_ReadCMD_t *cmd = (TAP_ReadCMD_t *) in;
 
     uint32_t tmp = cmd->Address-4;
@@ -814,6 +891,7 @@ void BDMNEW_DumpMemory(const uint16_t *in, uint16_t *out)
 
     if (BDMNEW_DMADumpAS_USB_type2(out, cmd->Address, cmd->Length))
         out[0] = RET_UNKERROR;
+#endif
 }
 
 // [ 0 ] [[4][[INShi][INSlo]]]              : Just execute this instruction, no returned data.
@@ -985,11 +1063,20 @@ void BDMNEW_ReleaseTarg(const uint16_t *in, uint16_t *out)
     TDI_HI;
     CLK_LO;
 
+    RST_LO;
+#ifdef BDMTOY_STLINK
+    SetPinDir(P_Trst, 4);
+#else
     SetPinDir(P_Trst, 1);
+#endif
     RST_LO;
     sleep(100);
 
+#ifdef BDMTOY_STLINK
+    SetPinDir(P_Trst, 0);
+#else
     SetPinDir(P_Trst, 3);
+#endif
     sleep(100);
 
     TAP_InitPins();
